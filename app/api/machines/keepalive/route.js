@@ -1,6 +1,6 @@
 // Makine "canlı tut" — idle reaper'ı sıfırlar. Öğrenci paneli, üzerinde çalıştığı
 // makinenin token'ı için periyodik/elle çağırır; touch(token) son-görülme'yi günceller.
-import { touch, listMachines } from "@/lib/docker";
+import { touch, resolveTarget } from "@/lib/docker";
 import { getSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -14,15 +14,16 @@ export async function POST(req) {
 
   if (process.env.LAB_MODE === "class") {
     const sess = getSession(req);
-    if (!sess) return Response.json({ ok: false, error: "yetkisiz" }, { status: 401 });
+    if (!sess?.userId) return Response.json({ ok: false, error: "yetkisiz" }, { status: 401 });
 
     // Sınıf modunda öğrenci yalnız kendi makinesini canlı tutabilir
     if (sess.role === "student") {
-      const machines = await listMachines();
-      const m = machines.find((x) => x.token === token);
-      if (!m || (m.studentId && m.studentId !== safeLabel(sess.userId))) {
+      const m = await resolveTarget(token).catch(() => null);
+      if (!m?.ownerId || m.ownerId !== safeLabel(sess.userId)) {
         return Response.json({ ok: false, error: "bu makine sana ait değil" }, { status: 403 });
       }
+    } else if (sess.role !== "teacher") {
+      return Response.json({ ok: false, error: "yetkisiz" }, { status: 403 });
     }
   }
 
