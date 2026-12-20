@@ -280,6 +280,47 @@ t("verifyToken: geçerli, süresi dolmuş, değiştirilmiş ve farklı imza uzun
   assert.equal(verifyToken(`${expBody}.${expSig}`), null);
 });
 
+{
+  const mode = process.env.LAB_MODE;
+  const key = Symbol.for("ordek.policy.13");
+  try {
+    process.env.LAB_MODE = "class";
+    let principal = null;
+    const effects = [];
+    const getSession = () => principal;
+    const getProgress = () => ({ source: "global" });
+    const getUserProgress = (id) => ({ source: id });
+    const record = (...args) => { effects.push(args); return { ok: true }; };
+    const markSolved = (...args) => record("global", ...args);
+    const resetProgress = () => record("global");
+    const markSolvedFor = (...args) => record(...args);
+    const resetUser = (id) => record(id);
+    globalThis[key] = { getSession, getProgress, getUserProgress, markSolved, resetProgress, markSolvedFor, resetUser };
+    const source = fs.readFileSync(new URL("../app/api/progress/route.js", import.meta.url), "utf8")
+      .replace(/^import .*;$/gm, "");
+    const inject = 'const { getSession, getProgress, getUserProgress, markSolved, resetProgress, markSolvedFor, resetUser } = globalThis[Symbol.for("ordek.policy.13")];\n';
+    const route = await import("data:text/javascript;base64," + Buffer.from(inject + source).toString("base64"));
+    const request = { json: async () => ({ slug: "fixture", level: "basic" }) };
+    assert.equal((await route.POST(request)).status, 401);
+    principal = { role: "teacher", userId: "demo-teacher" };
+    assert.equal((await route.POST(request)).status, 403);
+    assert.deepEqual(await (await route.GET({})).json(), { source: "global" });
+    principal = { role: "student", userId: "demo-student" };
+    assert.deepEqual(await (await route.GET({})).json(), { source: principal.userId });
+    assert.equal((await route.POST(request)).status, 200);
+    assert.deepEqual(effects, [[principal.userId, "fixture", "basic"]]);
+    pass++;
+    console.log("\x1b[32mPASS\x1b[0m route authorization #13: class progress respects roles");
+  } catch (error) {
+    fail++;
+    console.error("\x1b[31mFAIL\x1b[0m route authorization #13: class progress respects roles", error);
+  } finally {
+    delete globalThis[key];
+    if (mode === undefined) delete process.env.LAB_MODE;
+    else process.env.LAB_MODE = mode;
+  }
+}
+
 // temizlik
 try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {}
 
