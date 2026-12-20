@@ -23,8 +23,9 @@ export async function OPTIONS() {
 export async function GET(req) {
   if (process.env.LAB_MODE === "class") {
     const sess = getSession(req);
-    if (!sess) return json({ error: "yetkisiz" }, 401);
+    if (!sess?.userId) return json({ error: "yetkisiz" }, 401);
     if (sess.role === "student") return json(getUserProgress(sess.userId));
+    if (sess.role !== "teacher") return json({ error: "yetkisiz" }, 403);
   }
   return json(getProgress());
 }
@@ -35,7 +36,7 @@ export async function POST(req) {
 
   if (process.env.LAB_MODE === "class") {
     const sess = getSession(req);
-    if (!sess) return json({ error: "yetkisiz" }, 401);
+    if (!sess?.userId) return json({ error: "yetkisiz" }, 401);
     if (sess.role !== "student") return json({ error: "yetkisiz" }, 403);
     const sid = sess.userId;
     if (body.reset) return json(resetUser(sid));
