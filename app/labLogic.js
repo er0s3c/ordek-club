@@ -113,16 +113,15 @@ export function unreadCount(notes) {
 const trCollator = new Intl.Collator("tr");
 
 // Skor tablosu sıralaması: count azalan, eşitlikte ad artan (stabil) + yarışma sırası (1,2,2,4).
-// ⚡ Bolt: Use static Intl.Collator for ~3-4x faster string comparison during sorting.
 export function rankStudents(rows) {
   const sorted = [...(rows || [])].sort((a, b) => {
-    const d = ((b && b.count) || 0) - ((a && a.count) || 0);
+    const d = (b.count || 0) - (a.count || 0);
     if (d) return d;
-    return trCollator.compare(String((a && a.name) || ""), String((b && b.name) || ""));
+    return trCollator.compare(String(a.name || ""), String(b.name || ""));
   });
   let lastCount = null, lastRank = 0;
   return sorted.map((r, i) => {
-    const count = (r && r.count) || 0;
+    const count = r.count || 0;
     const rank = count === lastCount ? lastRank : i + 1;
     lastCount = count; lastRank = rank;
     return { ...r, count, rank };
