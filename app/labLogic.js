@@ -108,12 +108,16 @@ export function unreadCount(notes) {
   return notes.reduce((n, m) => n + (m && !m.read ? 1 : 0), 0);
 }
 
+// Reusable Intl.Collator for Turkish string comparison in rankStudents.
+// Avoids instantiating collator instances or parsing locale on every comparison in array sorting.
+const trCollator = new Intl.Collator("tr");
+
 // Skor tablosu sıralaması: count azalan, eşitlikte ad artan (stabil) + yarışma sırası (1,2,2,4).
 export function rankStudents(rows) {
   const sorted = [...(rows || [])].sort((a, b) => {
     const d = (b.count || 0) - (a.count || 0);
     if (d) return d;
-    return String(a.name || "").localeCompare(String(b.name || ""), "tr");
+    return trCollator.compare(String(a.name || ""), String(b.name || ""));
   });
   let lastCount = null, lastRank = 0;
   return sorted.map((r, i) => {
