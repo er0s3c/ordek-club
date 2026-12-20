@@ -17,7 +17,7 @@ export async function GET(req) {
   const students = me.role === "teacher" ? studentsOfTeacher(me.id) : (me.classId ? studentsOfClass(me.classId) : []);
   // Performance optimization: Batch load all student progress once instead of invoking
   // synchronous fs.readFileSync + JSON.parse on every iteration (O(1) disk I/O instead of O(N)).
-  const allProgress = getAllUserProgress() || {};
+  const allProgress = students.length ? getAllUserProgress() || {} : {};
   const rows = students.map((s) => {
     const solved = (allProgress[s.id] && typeof allProgress[s.id] === "object") ? allProgress[s.id] : {};
     const count = Object.values(solved).reduce((a, ls) => a + (Array.isArray(ls) ? ls.length : 0), 0);
