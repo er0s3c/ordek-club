@@ -280,6 +280,42 @@ t("verifyToken: geçerli, süresi dolmuş, değiştirilmiş ve farklı imza uzun
   assert.equal(verifyToken(`${expBody}.${expSig}`), null);
 });
 
+{
+  const mode = process.env.LAB_MODE;
+  const key = Symbol.for("ordek.policy.22");
+  try {
+    process.env.LAB_MODE = "class";
+    let principal = null, count = 0;
+    let owner = null;
+    const getSession = () => principal;
+    const resolveTarget = async () => ({ ownerId: owner, target: "https://receiver.invalid" });
+    const TOKEN_RE = /^[A-Za-z0-9_-]{6,64}$/;
+    const fetch = async () => { count++; return new Response("ok"); };
+    globalThis[key] = { getSession, resolveTarget, TOKEN_RE, fetch };
+    const source = fs.readFileSync(new URL("../app/api/machines/ready/route.js", import.meta.url), "utf8")
+      .replace(/^import .*;$/gm, "");
+    const inject = 'const { getSession, resolveTarget, TOKEN_RE, fetch } = globalThis[Symbol.for("ordek.policy.22")];\n';
+    const route = await import("data:text/javascript;base64," + Buffer.from(inject + source).toString("base64"));
+    const request = { url: "https://fixture.invalid/?token=demo-token", json: async () => ({ token: "demo-token" }) };
+    assert.equal((await route.GET(request)).status, 401);
+    principal = { role: "student", userId: "demo-student" };
+    assert.equal((await route.GET(request)).status, 403);
+    assert.equal(count, 0);
+    owner = principal.userId;
+    assert.equal((await route.GET(request)).status, 200);
+    assert.equal(count, 1);
+    pass++;
+    console.log("\x1b[32mPASS\x1b[0m route authorization #22: identity, explicit owner, authorized effect");
+  } catch (error) {
+    fail++;
+    console.error("\x1b[31mFAIL\x1b[0m route authorization #22: identity, explicit owner, authorized effect", error);
+  } finally {
+    delete globalThis[key];
+    if (mode === undefined) delete process.env.LAB_MODE;
+    else process.env.LAB_MODE = mode;
+  }
+}
+
 // temizlik
 try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {}
 
