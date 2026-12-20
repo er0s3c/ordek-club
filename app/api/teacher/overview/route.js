@@ -2,7 +2,7 @@
 import { getSession } from "@/lib/session";
 import { getUserById, listClasses, studentsOfTeacher, getClassById } from "@/lib/accounts";
 import { getAllUserProgress } from "@/lib/progress";
-import { lastActivityMap, failCounts } from "@/lib/events";
+import { teacherActivity } from "@/lib/events";
 import { listMachines } from "@/lib/docker";
 
 export const dynamic = "force-dynamic";
@@ -32,8 +32,7 @@ export async function GET(req) {
   const students = studentsOfTeacher(sess.userId);
   const allProgress = getAllUserProgress();
   const ids = students.map((s) => s.id);
-  const lastAct = lastActivityMap(ids);
-  const fails = failCounts(ids);
+  const { lastAct, fails } = teacherActivity(ids);
 
   // Docker makineleri (öğrenci başına çalışan sayısı) — docker yoksa hata gracefully geç
   let machinesByStudent = {};
